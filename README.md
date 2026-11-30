@@ -27,6 +27,17 @@ Proyecto de portafolio de **Data Analyst / Analytics Engineer** que integra un f
 - **Inflación Acumulada Simple (%):** Suma acumulada de la inflación mensual en el período analizado.
 - **Correlación Mensual:** Relación temporal entre promedios mensuales de brecha cambiaria y riesgo país.
 
+## Navegación del Dashboard
+
+La barra lateral funciona como barra de navegación entre cuatro secciones:
+
+- **Panel macroeconómico:** KPIs y visualizaciones históricas. Allí se muestran los filtros de rango de fechas y tipos de cambio.
+- **Simulador de poder adquisitivo:** incluye la calculadora de cobertura óptima.
+- **Simulador de rotación entre dólares:** compara todas las combinaciones de compra y venta.
+- **Consultas SQL:** muestra las consultas analíticas ejecutadas sobre DuckDB.
+
+Los filtros del panel solo aparecen en la sección correspondiente, para no interferir con los controles propios de cada simulador.
+
 ## Simulador de Poder Adquisitivo
 
 El dashboard incorpora una sección nueva que permite comparar un ahorro inicial en pesos argentinos contra cinco alternativas: mantener pesos, dólar oficial, dólar blue, dólar MEP (`bolsa`) y dólar CCL (`contadoconliqui`).
@@ -54,6 +65,45 @@ El dashboard incorpora una sección nueva que permite comparar un ahorro inicial
 - No contempla comisiones, impuestos, spreads adicionales ni otros costos de operación.
 - No proyecta escenarios futuros ni garantiza resultados.
 - Los períodos inválidos y la falta de cotizaciones se informan con mensajes claros, sin completar datos ausentes.
+
+### Calculadora de Cobertura Óptima
+
+Dentro del simulador de poder adquisitivo se incluye una calculadora que distribuye el ahorro entre pesos y un dólar elegido, usando **los resultados ya calculados** por `simulate_purchasing_power()`; no realiza nuevas consultas ni repite conversiones.
+
+- El usuario elige el dólar de cobertura y el paso del barrido (1% a 25%).
+- Para cada porcentaje de cobertura se calcula:
+  - `valor_final = (1 - cobertura) * valor_real_mantener_pesos + cobertura * valor_real_dólar`
+- Se informa la mejor cobertura de cada dólar y la mejor combinación global.
+- Un gráfico de Plotly muestra la evolución del valor nominal y real según el porcentaje de cobertura, con una línea vertical en el óptimo.
+- El modelo es lineal, por lo que el máximo suele ubicarse en 0% o 100% de cobertura; el barrido sirve para visualizar el punto de indiferencia.
+- Si un dólar no tiene resultados válidos, se excluye del análisis y se indica en la tabla.
+
+## Simulador de Rotación Entre Dólares
+
+El dashboard incorpora una segunda sección interactiva que evalúa las 16 combinaciones de comprar un tipo de dólar en la fecha inicial y vender otro en la fecha final: oficial, blue, MEP (`bolsa`) y CCL (`contadoconliqui`).
+
+### Metodología
+
+1. Se compra con la cotización `venta` del dólar de origen en la fecha inicial.
+2. Se vende con la cotización `compra` del dólar de destino en la fecha final.
+3. Se calcula el valor nominal final en pesos y luego el valor real con el mismo factor compuesto de inflación del simulador anterior.
+4. Se informan rendimiento nominal, rendimiento real, fechas efectivas y observaciones sobre datos faltantes.
+5. Se incluye como referencia la alternativa de mantener pesos.
+
+### Visualización
+
+- Una tabla detalla las 16 combinaciones con valores, rendimientos y fechas efectivas.
+- Un **heatmap de Plotly** muestra el rendimiento real de cada par compra/venta:
+  - Filas: dólar de compra.
+  - Columnas: dólar de venta.
+  - Color: rendimiento real %, con centro en cero.
+- La diagonal (comprar y vender el mismo dólar) permite observar el impacto de la diferencia entre cotización de venta y de compra.
+
+### Limitaciones
+
+- No contempla comisiones, impuestos, spreads adicionales ni costos de transferencia entre mercados.
+- No supone que todas las conversiones sean simultáneas o ejecutables al mismo precio.
+- Aplica las mismas reglas de fechas efectivas y alineación de inflación que el simulador de poder adquisitivo.
 
 ## Estructura del Proyecto
 
@@ -116,7 +166,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-### 5. Validar el simulador
+### 5. Validar los simuladores
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
