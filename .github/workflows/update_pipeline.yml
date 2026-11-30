@@ -1,0 +1,44 @@
+name: Actualizar Pipeline Macroeconómico
+
+on:
+  schedule:
+    - cron: "0 14 * * *" # 14:00 UTC = 11:00 AM Argentina
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-data:
+    name: Ejecutar ETL y actualizar DuckDB
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Ejecutar pipeline ETL
+        run: python src/etl_pipeline.py
+
+      - name: Confirmar y publicar cambios en DuckDB
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/macro_argentina.duckdb
+          if git diff --staged --quiet; then
+            echo "No se detectaron cambios en data/macro_argentina.duckdb. No se realizará commit."
+          else
+            git commit -m "chore(data): actualizar base DuckDB [automated]"
+            git push
+          fi
